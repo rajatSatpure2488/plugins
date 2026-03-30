@@ -1,0 +1,126 @@
+{
+  "name": "github-server",
+  "description": "GitHub API MCP Server — enables the agent to fetch changed files from a commit and optionally open a Pull Request with the auto-generated documentation",
+  "version": "1.0.0",
+  "type": "stdio",
+  "command": "node",
+  "args": ["/path/to/mcp/github-server.js"],
+  "env": {
+    "GITHUB_TOKEN": "${GITHUB_TOKEN}",
+    "GITHUB_API_VERSION": "2022-11-28"
+  },
+  "capabilities": {
+    "tools": [
+      {
+        "name": "fetch_commit_files",
+        "description": "Get the list of files changed in a specific commit",
+        "arguments": {
+          "repository": "string — owner/repo format",
+          "sha": "string — commit SHA"
+        },
+        "returns": "array of { filename, status } where status is added|modified|removed"
+      },
+      {
+        "name": "fetch_file_content",
+        "description": "Get the raw content of a specific file at a given commit or branch",
+        "arguments": {
+          "repository": "string — owner/repo",
+          "path": "string — file path in repo",
+          "ref": "string — branch name or commit SHA"
+        },
+        "returns": "string — file content (decoded from base64)"
+      },
+      {
+        "name": "create_branch",
+        "description": "Create a new branch from a base branch — used to open docs PRs",
+        "arguments": {
+          "repository": "string",
+          "branch": "string — new branch name, e.g. auto-doc/update-2026-03-27",
+          "baseBranch": "string — default: main"
+        },
+        "returns": "{ success: boolean, branchUrl: string }"
+      },
+      {
+        "name": "push_file",
+        "description": "Create or update a file in the repository (used to commit generated docs)",
+        "arguments": {
+          "repository": "string",
+          "branch": "string",
+          "path": "string — file path in repo, e.g. docs/auth_login.md",
+          "content": "string — file content",
+          "message": "string — commit message"
+        },
+        "returns": "{ success: boolean, commitSha: string }"
+      },
+      {
+        "name": "open_pull_request",
+        "description": "Open a GitHub Pull Request with the updated documentation files",
+        "arguments": {
+          "repository": "string",
+          "title": "string — PR title, e.g. 'docs: Auto-generated documentation update'",
+          "body": "string — PR description (markdown)",
+          "head": "string — source branch",
+          "base": "string — target branch, default: main"
+        },
+        "returns": "{ prUrl: string, prNumber: integer }"
+      },
+      {
+        "name": "fetch_pr_diff",
+        "description": "Fetch the list of files changed in a pull request with their diff status",
+        "arguments": {
+          "repository": "string — owner/repo format",
+          "pr_number": "integer — pull request number"
+        },
+        "returns": "array of { filename, status } where status is added|modified|renamed|removed"
+      },
+      {
+        "name": "fetch_pr_files",
+        "description": "Get all files changed in a PR filtered by extension — used by on-pr-open.sh hook",
+        "arguments": {
+          "repository": "string",
+          "pr_number": "integer",
+          "filter": "string — optional extension filter, e.g. '.py'"
+        },
+        "returns": "array of { filename, status, additions, deletions }"
+      },
+      {
+        "name": "post_pr_comment",
+        "description": "Post a Markdown comment on a pull request — used to report auto-doc results",
+        "arguments": {
+          "repository": "string",
+          "pr_number": "integer",
+          "body": "string — Markdown content of the comment"
+        },
+        "returns": "{ success: boolean, commentUrl: string }"
+      },
+      {
+        "name": "fetch_repo_info",
+        "description": "Get repository metadata (default branch, language, description)",
+        "arguments": {
+          "repository": "string"
+        },
+        "returns": "{ defaultBranch: string, language: string, description: string }"
+      }
+    ],
+    "resources": [
+      {
+        "name": "github_commit_webhook",
+        "description": "Webhook event format for push/commit events",
+        "mimeType": "application/json"
+      }
+    ]
+  },
+  "usage_in_plugin": {
+    "on_pr_open_hook": "fetch_pr_files → filter .py files → generate-docs → build-graph → post_pr_comment",
+    "on_commit_hook": "fetch_commit_files → filter .py files → trigger generate-docs on changed files",
+    "open_pr_mode": "create_branch → push_file (for each doc) → open_pull_request",
+    "disabled_by_default": "GitHub server is optional. Plugin works fully without it using filesystem-server alone."
+  },
+  "error_handling": {
+    "invalid_token": "Ensure GITHUB_TOKEN is set with 'repo' scope",
+    "rate_limit": "GitHub API rate limited. Wait and retry with exponential backoff.",
+    "not_found": "Repository or commit not found. Check repository name and commit SHA.",
+    "no_token": "If GITHUB_TOKEN is not set, disable this server and use filesystem-server only."
+  },
+  "notes": "Requires GitHub Personal Access Token with 'repo' scope. Set GITHUB_TOKEN in .env file. GitHub integration is optional — the plugin works fully without it."
+}

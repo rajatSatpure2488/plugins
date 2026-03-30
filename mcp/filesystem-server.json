@@ -1,0 +1,110 @@
+{
+  "name": "filesystem-server",
+  "description": "Filesystem MCP Server — gives the agent tools to read Python source files and write generated Markdown documentation to the /docs folder",
+  "version": "1.0.0",
+  "type": "stdio",
+  "command": "node",
+  "args": ["/path/to/mcp/filesystem-server.js"],
+  "env": {
+    "PROJECT_ROOT": "${PROJECT_ROOT}",
+    "DOCS_OUTPUT_DIR": "${DOCS_OUTPUT_DIR:-docs}",
+    "ALLOWED_EXTENSIONS": ".py,.md,.json",
+    "EXCLUDE_DIRS": "__pycache__,.venv,.git,dist,build,node_modules"
+  },
+  "capabilities": {
+    "tools": [
+      {
+        "name": "read_file",
+        "description": "Read the full content of a single file",
+        "arguments": {
+          "path": "string — absolute or relative path to the file"
+        },
+        "returns": "string — file content"
+      },
+      {
+        "name": "list_directory",
+        "description": "Recursively list all files in a directory, respecting excludeDirs config",
+        "arguments": {
+          "path": "string — directory path to scan",
+          "extensions": "array of strings — optional filter, e.g. [\".py\"]",
+          "recursive": "boolean — default true"
+        },
+        "returns": "array of { path, size, lastModified }"
+      },
+      {
+        "name": "write_file",
+        "description": "Write content to a file, creating directories if needed",
+        "arguments": {
+          "path": "string — output file path (must be inside docs/ or allowed output dir)",
+          "content": "string — file content to write",
+          "overwrite": "boolean — default true"
+        },
+        "returns": "{ success: boolean, path: string }"
+      },
+      {
+        "name": "file_exists",
+        "description": "Check if a file exists at the given path",
+        "arguments": {
+          "path": "string"
+        },
+        "returns": "boolean"
+      },
+      {
+        "name": "get_file_hash",
+        "description": "Get SHA-256 hash of a file — used for incremental update detection",
+        "arguments": {
+          "path": "string"
+        },
+        "returns": "string — hex digest"
+      },
+      {
+        "name": "get_changed_files",
+        "description": "List all files changed in the last N git commits (for incremental updates)",
+        "arguments": {
+          "commits": "integer — number of recent commits to check (default: 1)",
+          "extensions": "array of strings — optional filter, e.g. [\".py\"]"
+        },
+        "returns": "array of { path, changeType } where changeType is added|modified|deleted"
+      },
+      {
+        "name": "read_graph_state",
+        "description": "Read the current knowledge graph state from docs/.graph-state.json",
+        "arguments": {},
+        "returns": "object — graph state JSON or null if not found"
+      },
+      {
+        "name": "write_graph_state",
+        "description": "Write updated knowledge graph state to docs/.graph-state.json",
+        "arguments": {
+          "state": "object — graph state to persist"
+        },
+        "returns": "{ success: boolean }"
+      }
+    ],
+    "resources": [
+      {
+        "name": "project_files",
+        "description": "Access to all .py files within the project root",
+        "mimeType": "text/x-python"
+      },
+      {
+        "name": "docs_folder",
+        "description": "Write access to the /docs output folder",
+        "mimeType": "text/markdown"
+      }
+    ]
+  },
+  "security": {
+    "readAllowed": ["**/*.py", "docs/**", "docs/.graph-state.json"],
+    "writeAllowed": ["docs/**", "docs/.graph-state.json"],
+    "writeBlocked": ["src/**/*.py", ".claude-plugin/**", "*.json", "hooks/**"],
+    "note": "The agent can READ any .py file but can only WRITE into the docs/ directory. Source files are never modified."
+  },
+  "error_handling": {
+    "file_not_found": "Return null and log a warning. Do not throw — continue processing other files.",
+    "permission_denied": "Log error and skip the file. Report in summary output.",
+    "write_failed": "Retry once, then report failure in summary.",
+    "git_not_available": "If git is not available, get_changed_files falls back to comparing file hashes in graph-state.json"
+  },
+  "notes": "No API tokens required. Runs entirely on the local filesystem. PROJECT_ROOT must be set to the repo root directory."
+}

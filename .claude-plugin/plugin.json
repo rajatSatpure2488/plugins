@@ -1,0 +1,47 @@
+{
+  "id": "auto-doc-kg-plugin",
+  "name": "Auto Documentation & Knowledge Graph",
+  "version": "1.0.0",
+  "description": "Automatically generates Markdown documentation and Mermaid knowledge graphs for Python codebases. Reads source files, extracts functions/classes/imports, writes /docs, and visualizes how everything connects.",
+  "author": "AI Engineering Team",
+  "license": "MIT",
+  "activation": {
+    "events": [
+      "git:post-commit",
+      "github:pull_request.opened",
+      "github:pull_request.synchronize",
+      "command:auto-doc.generate-docs",
+      "command:auto-doc.build-graph",
+      "command:auto-doc.query-graph"
+    ]
+  },
+  "capabilities": {
+    "languages": ["python"],
+    "analysis": [
+      "code-parsing",
+      "dependency-mapping",
+      "graph-building",
+      "doc-generation"
+    ],
+    "actions": [
+      "write-docs",
+      "update-knowledge-graph",
+      "answer-graph-queries",
+      "open-docs-pr"
+    ]
+  },
+  "settings": {
+    "outputDir": "docs",
+    "graphFile": "docs/knowledge-graph.md",
+    "supportedExtensions": [".py"],
+    "excludeDirs": ["__pycache__", ".venv", "node_modules", ".git", "dist", "build"],
+    "docFormat": "markdown",
+    "graphFormat": "mermaid",
+    "autoUpdateOnCommit": true,
+    "openPROnUpdate": false
+  },
+  "mcp_servers": [
+    "filesystem-server",
+    "github-server"
+  ]
+}
